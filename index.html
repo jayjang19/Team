@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>제주 연수 무전기 · 공지 보드</title>
+
+  <script>
+    // =========================================================
+    // [설정] Firebase Realtime Database 설정값을 여기에 입력하세요.
+    // 비워 두면 서버 없이 동작하는 '로컬 체험 모드'로 열립니다.
+    // =========================================================
+    window.FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      databaseURL: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+    window.CAMP_ROOM_ID = "jeju-camp-2026"; // 연수 고유 방 ID
+  </script>
+
+  <!-- Firebase Compat SDK (무료 Spark 요금제 Realtime Database 사용) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #334155;
+      --border: #475569;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-dark: #b91c1c;
+      --ptt-idle: #10b981;
+      --ptt-active: #ef4444;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* 상단 헤더 */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--surface-2);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .user-badge {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .user-badge-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .role-chip {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .role-chip.admin { background: #8b5cf6; }
+    .role-chip.leader { background: #0ea5e9; }
+    .role-chip.student { background: #64748b; }
+
+    .user-badge-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .mode-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+    .mode-dot.live { background: var(--success); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-audio-unlock {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: #fde047;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .btn-audio-unlock.ready {
+      color: var(--success);
+    }
+
+    .btn-emergency {
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--danger);
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 2px 10px rgba(239, 68, 68, 0.4);
+    }
+    .btn-emergency:active {
+      transform: scale(0.96);
+      background: var(--danger-dark);
+    }
+
+    /* 긴급 알림 배너 */
+    .emergency-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(185, 28, 28, 0.94);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      animation: emergencyFlash 0.7s infinite alternate;
+    }
+    .emergency-overlay.show { display: flex; }
+
+    @keyframes emergencyFlash {
+      from { background: rgba(185, 28, 28, 0.96); }
+      to { background: rgba(239, 68, 68, 0.96); }
+    }
+
+    .emergency-overlay h2 {
+      font-size: 30px;
+      margin: 0 0 12px;
+    }
+
+    .emergency-overlay p {
+      font-size: 18px;
+      line-height: 1.5;
+      margin: 0 0 24px;
+    }
+
+    .btn-emergency-close {
+      padding: 16px 32px;
+      border-radius: 14px;
+      background: #fff;
+      color: var(--danger-dark);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    /* 메인 뷰 컨테이너 */
+    .main-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .tab-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .tab-panel.active { display: flex; }
+
+    /* 채널 선택 바 */
+    .channel-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+      background: #162033;
+      border-bottom: 1px solid var(--surface-2);
+      flex-shrink: 0;
+    }
+
+    .channel-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 15px;
+      text-align: center;
+      border: 1px solid transparent;
+    }
+    .channel-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: #60a5fa;
+    }
+
+    /* 무전 피드 */
+    .feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .feed-empty {
+      margin: auto;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 16px;
+      padding: 32px 16px;
+    }.msg-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .msg-card.mine {
+      background: #172554;
+      border-color: #1d4ed8;
+    }
+
+    .msg-card.emergency {
+      background: #450a0a;
+      border: 2px solid var(--danger);
+    }
+
+    .msg-card.notice-in-feed {
+      background: #1e1b4b;
+      border-color: #6366f1;
+    }
+
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .msg-sender {
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .msg-tag {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .msg-tag.missed {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+
+    .msg-body {
+      font-size: 16px;
+      line-height: 1.45;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .voice-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .btn-replay {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-replay:active { background: var(--primary-dark); }
+    .btn-replay.playing { background: var(--success); }
+
+    .voice-dur {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* 무전 하단 조작부 (상용구 + 텍스트 + 큰 PTT 버튼) */
+    .radio-controls {
+      background: var(--surface);
+      border-top: 1px solid var(--surface-2);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .quick-phrases {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .phrase-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: center;
+    }
+    .phrase-btn:active {
+      background: var(--primary);
+    }
+
+    .composer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .text-input-wrap {
+      flex: 1;
+      display: flex;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .btn-send {
+      padding: 0 14px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .ptt-btn {
+      width: 96px;
+      height: 76px;
+      border-radius: 18px;
+      background: var(--ptt-idle);
+      color: #052e16;
+      font-weight: 900;
+      font-size: 14px;
+      line-height: 1.2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
+
+    .ptt-btn.recording {
+      background: var(--ptt-active);
+      color: #fff;
+      transform: scale(1.04);
+      box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.35);
+    }
+
+    .ptt-status {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      min-height: 16px;
+    }
+
+    /* 공지 보드 & 상황판 공통 스크롤 영역 */
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .btn-primary {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .btn-secondary {
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .btn-danger-sm {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #7f1d1d;
+      color: #fecaca;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notice-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .notice-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    /* 상황판 */
+    .status-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-chip {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .status-chip.active {
+      background: var(--primary);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .status-chip.active[data-st="지원 필요"] {
+      background: var(--danger);
+      border-color: #fca5a5;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .field-input, .field-textarea, .field-select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .field-textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .member-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .member-card {
+      background: var(--surface);
+      border: 1px solid var(--surface-2);
+      border-left: 5px solid var(--success);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .member-card[data-st="이동 중"] { border-left-color: #38bdf8; }
+    .member-card[data-st="도착"] { border-left-color: #a855f7; }
+    .member-card[data-st="지원 필요"] { border-left-color: var(--danger); background: #2c1215; }
+    .member-card[data-st="휴식 중"] { border-left-color: #94a3b8; }
+
+    .member-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .member-status-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+    }
+
+    /* 하단 탭 바 */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border-top: 1px solid var(--surface-2);
+      padding-bottom: var(--safe-bottom);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      padding: 12px 6px;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .nav-btn.active {
+      color: #60a5fa;
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 80;
+    }
+    .modal-backdrop.show { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-box h3 {
+      margin: 0;
+      font-size: 19px;
+    }
+
+    .field-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 1px solid var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      z-index: 90;
+      display: none;
+      max-width: 90%;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <!-- 상단 헤더 -->
+  <header class="app-header">
+    <div class="user-badge" id="userBadge" title="눌러서 내 정보 수정">
+      <div class="user-badge-top">
+        <span id="headerName">입장 전</span>
+        <span class="role-chip" id="headerRole">-</span>
+      </div>
+      <div class="user-badge-sub">
+        <span class="mode-dot" id="modeDot"></span>
+        <span id="modeText">연결 확인 중</span>
+        <span id="headerTeam"></span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-audio-unlock" id="btnAudioUnlock">🔊 소리 켜기</button>
+      <button type="button" class="btn-emergency" id="btnEmergency">🚨 긴급</button>
+    </div>
+  </header>
+
+  <!-- 긴급 호출 전체 화면 알림 -->
+  <div class="emergency-overlay" id="emergencyOverlay">
+    <h2>🚨 긴급 호출!</h2>
+    <p id="emergencyText"></p>
+    <button type="button" class="btn-emergency-close" id="btnEmergencyClose">확인했습니다</button>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div class="toast" id="toast"></div>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="main-view">
+    <!-- 탭 1: 무전 -->
+    <section class="tab-panel active" id="panel-radio">
+      <div class="channel-bar" id="channelBar">
+        <button type="button" class="channel-btn active" data-ch="전체">📻 전체</button>
+        <button type="button" class="channel-btn" data-ch="운영진">🛡️ 운영진</button>
+        <button type="button" class="channel-btn" data-ch="리더">⭐ 리더</button>
+      </div>
+
+      <div class="feed" id="radioFeed">
+        <div class="feed-empty">아직 무전 기록이 없어요</div>
+      </div>
+
+      <div class="radio-controls">
+        <div class="quick-phrases" id="quickPhrases">
+          <button type="button" class="phrase-btn" data-phrase="수신 양호합니다">수신 양호합니다</button>
+          <button type="button" class="phrase-btn" data-phrase="집합 완료했습니다">집합 완료했습니다</button>
+          <button type="button" class="phrase-btn" data-phrase="이동 중입니다">이동 중입니다</button>
+          <button type="button" class="phrase-btn" data-phrase="도착했습니다">도착했습니다</button>
+          <button type="button" class="phrase-btn" data-phrase="지원 요청합니다">지원 요청합니다</button>
+          <button type="button" class="phrase-btn" data-phrase="상황 종료, 이상 없습니다">상황 종료, 이상 없습니다</button>
+        </div>
+
+        <div class="composer-row">
+          <div class="text-input-wrap">
+            <input type="text" class="text-input" id="msgInput" placeholder="텍스트 무전 입력..." maxlength="200" />
+            <button type="button" class="btn-send" id="btnSendText">전송</button>
+          </div>
+          <button type="button" class="ptt-btn" id="pttBtn">
+            <span style="font-size:22px;">🎙️</span>
+            <span id="pttLabel">눌러서 말하기</span>
+          </button>
+        </div>
+        <div class="ptt-status" id="pttStatus">버튼을 누르고 있는 동안 녹음됩니다 (최대 15초)</div>
+      </div>
+    </section>
+
+    <!-- 탭 2: 공지 보드 -->
+    <section class="tab-panel" id="panel-notice">
+      <div class="panel-scroll">
+        <div class="section-header">
+          <h2 class="section-title">📢 연수 공지 보드</h2>
+          <button type="button" class="btn-primary" id="btnNewNotice" style="display:none;">+ 공지 작성</button>
+        </div>
+        <div id="noticeList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- 탭 3: 상황판 -->
+    <section class="tab-panel" id="panel-status">
+      <div class="panel-scroll">
+        <div class="card">
+          <h2 class="section-title">📍 내 현재 상태</h2>
+          <div class="status-chips" id="statusChips">
+            <button type="button" class="status-chip active" data-st="정상">정상</button>
+            <button type="button" class="status-chip" data-st="이동 중">이동 중</button>
+            <button type="button" class="status-chip" data-st="도착">도착</button>
+            <button type="button" class="status-chip" data-st="지원 필요">지원 필요</button>
+            <button type="button" class="status-chip" data-st="휴식 중">휴식 중</button>
+          </div>
+          <div class="input-row">
+            <input type="text" class="field-input" id="myLocation" placeholder="현재 위치 (예: 로비, 버스 1호차)" maxlength="60" />
+            <button type="button" class="btn-secondary" id="btnGps" style="flex-shrink:0;">📡 현재 위치</button>
+          </div>
+          <input type="text" class="field-input" id="myMemo" placeholder="메모 (예: 학생 2명과 이동 중)" maxlength="100" />
+          <button type="button" class="btn-primary" id="btnSaveStatus">내 상태 업데이트</button>
+        </div>
+
+        <div class="section-header">
+          <h2 class="section-title">👥 참가자 현황 (<span id="memberCount">0</span>명)</h2>
+        </div>
+        <div class="member-grid" id="memberGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 하단 탭 네비게이션 -->
+  <nav class="bottom-nav">
+    <button type="button" class="nav-btn active" data-tab="radio">🎙️<span>무전</span></button>
+    <button type="button" class="nav-btn" data-tab="notice">📢<span>공지 보드</span></button>
+    <button type="button" class="nav-btn" data-tab="status">📋<span>상황판</span></button>
+  </nav>
+
+  <!-- 첫 방문 / 프로필 수정 모달 -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal-box">
+      <h3>제주 연수 무전기 입장</h3>
+      <div>
+        <label class="field-label" for="inputName">이름</label>
+        <input type="text" class="field-input" id="inputName" placeholder="예: 홍길동" maxlength="20" />
+      </div>
+      <div>
+        <label class="field-label" for="inputRole">역할</label>
+        <select class="field-select" id="inputRole">
+          <option value="운영진(교수)">운영진(교수)</option>
+          <option value="리더 학생">리더 학생</option>
+          <option value="학생">학생</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="inputTeam">소속 조</label>
+        <input type="text" class="field-input" id="inputTeam" placeholder="예: 1조 / 운영본부" maxlength="20" />
+      </div>
+      <button type="button" class="btn-primary" id="btnSaveProfile" style="padding:14px;">저장하고 입장하기</button>
+    </div>
+  </div>
+
+  <!-- 공지 작성/수정 모달 (운영진 전용) -->
+  <div class="modal-backdrop" id="noticeModal">
+    <div class="modal-box">
+      <h3 id="noticeModalTitle">공지 작성</h3>
+      <input type="hidden" id="editNoticeId" />
+      <div>
+        <label class="field-label" for="noticeTitleInput">제목</label>
+        <input type="text" class="field-input" id="noticeTitleInput" placeholder="공지 제목" maxlength="80" />
+      </div>
+      <div>
+        <label class="field-label" for="noticeBodyInput">내용</label>
+        <textarea class="field-textarea" id="noticeBodyInput" placeholder="공지 내용을 입력하세요" maxlength="1000"></textarea>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btnCancelNotice">취소</button>
+        <button type="button" class="btn-primary" id="btnSubmitNotice">저장</button>
+      </div>
+    </div>
+  </div><script>
+    (() => {
+      // ===== 상태 및 상수 =====
+      const STORAGE_KEYS = {
+        PROFILE: "jeju_ptt_profile_v1",
+        HEARD: "jeju_ptt_heard_v1",
+        LOCAL_DB: "jeju_ptt_local_db_v1"
+      };
+
+      const TARGET_SAMPLE_RATE = 12000; // 12kHz 모노 16-bit WAV
+      const MAX_RECORD_MS = 15000;      // 최대 녹음 15초
+
+      const state = {
+        profile: null,          // { id, name, role, team }
+        channel: "전체",        // 전체 | 운영진 | 리더
+        isLive: false,          // Firebase 연결 여부
+        db: null,
+        roomRef: null,
+        messages: {},           // id -> message obj
+        notices: {},            // id -> notice obj
+        statuses: {},           // userId -> status obj
+        heardIds: new Set(),    // 내가 들은 음성 무전 ID
+        seenIds: new Set(),     // 최초 로드 이후 중복 재생 방지
+        initialLoaded: false,
+        audioReady: false,
+        audioCtx: null,
+        currentAudioEl: null,
+        myStatus: "정상",
+        lastEmergencyId: null
+      };
+
+      // ===== DOM 헬퍼 =====
+      const $ = (id) => document.getElementById(id);
+
+      function genId(prefix = "id") {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str = "") {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatTime(ts) {
+        const d = new Date(ts || Date.now());
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ss = String(d.getSeconds()).padStart(2, "0");
+        return `${hh}:${mm}:${ss}`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, ms = 2400) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+      }
+
+      function loadHeardIds() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_KEYS.HEARD) || "[]");
+          state.heardIds = new Set(arr);
+        } catch {
+          state.heardIds = new Set();
+        }
+      }
+
+      function markHeard(id) {
+        if (!id || state.heardIds.has(id)) return;
+        state.heardIds.add(id);
+        const arr = Array.from(state.heardIds).slice(-300);
+        localStorage.setItem(STORAGE_KEYS.HEARD, JSON.stringify(arr));
+      }
+
+      function isAdmin() {
+        return state.profile && state.profile.role === "운영진(교수)";
+      }
+
+      // ===== 오디오 컨텍스트 & 효과음 & 12kHz WAV 인코딩 =====
+      function getAudioContext() {
+        if (!state.audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          state.audioCtx = new AC();
+        }
+        return state.audioCtx;
+      }
+
+      async function unlockAudio(silent = false) {
+        try {
+          const ctx = getAudioContext();
+          if (ctx.state === "suspended") await ctx.resume();
+          // iOS Safari 잠금 해제용 무음 버퍼 재생
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+
+          state.audioReady = true;
+          const btn = $("btnAudioUnlock");
+          btn.textContent = "🔊 소리 켜짐";
+          btn.classList.add("ready");
+          if (!silent) showToast("소리 자동 재생이 활성화되었습니다.");
+        } catch (e) {
+          if (!silent) showToast("소리 활성화를 위해 화면을 한 번 터치해 주세요.");
+        }
+      }
+
+      function playTone(freq = 880, dur = 0.12, type = "sine", vol = 0.25) {
+        try {
+          const ctx = getAudioContext();
+          if (ctx.state === "suspended") return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(vol, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + dur);
+        } catch {}
+      }
+
+      function playSiren() {
+        if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 600]);
+        const notes = [880, 660, 880, 660, 980];
+        notes.forEach((f, idx) => {
+          setTimeout(() => playTone(f, 0.22, "sawtooth", 0.35), idx * 240);
+        });
+      }
+
+      // Float32 PCM 배열을 12kHz 모노 16-bit WAV Base64 문자열로 변환
+      function encodeWav12kBase64(float32Chunks, inputSampleRate) {
+        let totalLen = 0;
+        for (const c of float32Chunks) totalLen += c.length;
+        const merged = new Float32Array(totalLen);
+        let offset = 0;
+        for (const c of float32Chunks) {
+          merged.set(c, offset);
+          offset += c.length;
+        }
+
+        // 다운샘플링 (inputSampleRate -> 12000Hz)
+        const ratio = inputSampleRate / TARGET_SAMPLE_RATE;
+        const outLen = Math.max(1, Math.floor(merged.length / ratio));
+        const resampled = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const start = Math.floor(i * ratio);
+          const end = Math.min(merged.length, Math.floor((i + 1) * ratio));
+          let sum = 0;
+          let cnt = 0;
+          for (let j = start; j < end; j++) {
+            sum += merged[j];
+            cnt++;
+          }
+          const s = cnt > 0 ? sum / cnt : merged[start] || 0;
+          const clamped = Math.max(-1, Math.min(1, s));
+          resampled[i] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+        }
+
+        // WAV 헤더(44바이트) + 16-bit PCM 데이터
+        const buffer = new ArrayBuffer(44 + resampled.length * 2);
+        const view = new DataView(buffer);
+        const writeStr = (pos, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + resampled.length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);                 // PCM chunk size
+        view.setUint16(20, 1, true);                  // PCM format
+        view.setUint16(22, 1, true);                  // Mono (1ch)
+        view.setUint32(24, TARGET_SAMPLE_RATE, true); // 12000Hz
+        view.setUint32(28, TARGET_SAMPLE_RATE * 2, true);
+        view.setUint16(32, 2, true);                  // Block align
+        view.setUint16(34, 16, true);                 // 16-bit
+        writeStr(36, "data");
+        view.setUint32(40, resampled.length * 2, true);
+
+        let pos = 44;
+        for (let i = 0; i < resampled.length; i++, pos += 2) {
+          view.setInt16(pos, resampled[i], true);
+        }
+
+        // ArrayBuffer -> Base64
+        const bytes = new Uint8Array(buffer);
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return "data:audio/wav;base64," + btoa(binary);
+      }
+
+      // 음성 WAV 재생 (자동재생 차단 시 false 반환 -> '못 들음' 유지)
+      async function playVoiceData(msgId, dataUrl, btnEl = null) {
+        try {
+          if (state.currentAudioEl) {
+            state.currentAudioEl.pause();
+            state.currentAudioEl = null;
+          }
+          const audio = new Audio(dataUrl);
+          audio.playsInline = true;
+          state.currentAudioEl = audio;
+          if (btnEl) btnEl.classList.add("playing");
+          audio.onended = () => {
+            if (btnEl) btnEl.classList.remove("playing");
+          };
+          await audio.play();
+          markHeard(msgId);
+          return true;
+        } catch {
+          if (btnEl) btnEl.classList.remove("playing");
+          return false;
+        }
+      }
+
+      // ===== 백엔드 계층 (Firebase Realtime Database / 로컬 체험 모드) =====
+      function hasFirebaseConfig() {
+        const cfg = window.FIREBASE_CONFIG;
+        return !!(cfg && cfg.apiKey && cfg.databaseURL && typeof firebase !== "undefined");
+      }
+
+      function readLocalDb() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_DB) || '{"messages":{},"notices":{},"statuses":{}}');
+        } catch {
+          return { messages: {}, notices: {}, statuses: {} };
+        }
+      }
+
+      function writeLocalDb(data) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.LOCAL_DB, JSON.stringify(data));
+        } catch {
+          showToast("로컬 저장 공간이 부족합니다.");
+        }
+      }
+
+      function initBackend(onDataChange) {
+        if (hasFirebaseConfig()) {
+          try {
+            if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
+            state.db = firebase.database();
+            state.roomRef = state.db.ref(`rooms/${window.CAMP_ROOM_ID || "jeju-camp-2026"}`);
+            state.isLive = true;
+
+            $("modeDot").classList.add("live");
+            $("modeText").textContent = "실시간 연결됨";
+
+            state.roomRef.child("messages").limitToLast(80).on("value", (snap) => {
+              state.messages = snap.val() || {};
+              onDataChange("messages");
+            });
+            state.roomRef.child("notices").on("value", (snap) => {
+              state.notices = snap.val() || {};
+              onDataChange("notices");
+            });
+            state.roomRef.child("statuses").on("value", (snap) => {
+              state.statuses = snap.val() || {};
+              onDataChange("statuses");
+            });
+            return;
+          } catch (e) {
+            console.error(e);
+            showToast("Firebase 연결 실패 - 로컬 체험 모드로 전환합니다.");
+          }
+        }
+
+        // 로컬 체험 모드
+        state.isLive = false;
+        $("modeDot").classList.remove("live");
+        $("modeText").textContent = "로컬 체험 모드";
+        const local = readLocalDb();
+        state.messages = local.messages || {};
+        state.notices = local.notices || {};
+        state.statuses = local.statuses || {};
+        onDataChange("all");
+      }
+
+      async function saveMessage(msg) {
+        if (state.isLive) {
+          await state.roomRef.child("messages").child(msg.id).set(msg);
+        } else {
+          const local = readLocalDb();
+          local.messages[msg.id] = msg;
+          writeLocalDb(local);
+          state.messages = local.messages;
+          handleDataUpdate("messages");
+        }
+      }
+
+      async function saveNotice(notice) {
+        if (state.isLive) {
+          await state.roomRef.child("notices").child(notice.id).set(notice);
+        } else {
+          const local = readLocalDb();
+          local.notices[notice.id] = notice;
+          writeLocalDb(local);
+          state.notices = local.notices;
+          handleDataUpdate("notices");
+        }
+      }
+
+      async function removeNotice(id) {
+        if (state.isLive) {
+          await state.roomRef.child("notices").child(id).remove();
+        } else {
+          const local = readLocalDb();
+          delete local.notices[id];
+          writeLocalDb(local);
+          state.notices = local.notices;
+          handleDataUpdate("notices");
+        }
+      }
+
+      async function saveUserStatus(statusObj) {
+        if (!state.profile) return;
+        if (state.isLive) {
+          await state.roomRef.child("statuses").child(state.profile.id).set(statusObj);
+        } else {
+          const local = readLocalDb();
+          local.statuses[state.profile.id] = statusObj;
+          writeLocalDb(local);
+          state.statuses = local.statuses;
+          handleDataUpdate("statuses");
+        }
+      }// ===== 데이터 변경 처리 & 실시간 수신 =====
+      function handleDataUpdate(kind) {
+        if (kind === "messages" || kind === "all") {
+          const list = Object.values(state.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+          if (!state.initialLoaded) {
+            list.forEach((m) => state.seenIds.add(m.id));
+            state.initialLoaded = true;
+          } else {
+            // 새로 도착한 메시지 처리
+            const newMsgs = list.filter((m) => !state.seenIds.has(m.id));
+            for (const m of newMsgs) {
+              state.seenIds.add(m.id);
+              const isMine = state.profile && m.senderId === state.profile.id;
+
+              // 긴급 호출은 채널 무관 전원 알림
+              if (m.type === "emergency" && !isMine && state.lastEmergencyId !== m.id) {
+                state.lastEmergencyId = m.id;
+                triggerEmergencyOverlay(m);
+                continue;
+              }
+
+              // 현재 채널의 타인 음성 무전 -> 자동 재생 시도
+              if (m.type === "voice" && !isMine && m.channel === state.channel && m.audioData) {
+                playTone(920, 0.08, "sine", 0.2);
+                playVoiceData(m.id, m.audioData).then((ok) => {
+                  if (ok) renderFeed();
+                });
+              } else if (m.type === "text" && !isMine && m.channel === state.channel) {
+                playTone(660, 0.08, "sine", 0.15);
+              }
+            }
+          }
+          renderFeed();
+        }
+
+        if (kind === "notices" || kind === "all") {
+          renderNotices();
+          renderFeed(); // 공지도 무전 기록에 시간순 표시
+        }
+
+        if (kind === "statuses" || kind === "all") {
+          renderStatuses();
+        }
+      }
+
+      function triggerEmergencyOverlay(msg) {
+        $("emergencyText").textContent = `${msg.senderName} (${msg.senderRole}${msg.senderTeam ? " · " + msg.senderTeam : ""})\n"${msg.text || "긴급 호출이 발령되었습니다!"}"`;
+        $("emergencyOverlay").classList.add("show");
+        playSiren();
+      }
+
+      // ===== 무전 피드 렌더링 =====
+      function renderFeed() {
+        const feedEl = $("radioFeed");
+        const myId = state.profile ? state.profile.id : "";
+
+        // 현재 채널 메시지 + 긴급호출 + 공지 통합
+        const items = [];
+        Object.values(state.messages).forEach((m) => {
+          if (m.type === "emergency" || m.channel === state.channel) {
+            items.push({ ...m, _kind: "msg" });
+          }
+        });
+        Object.values(state.notices).forEach((n) => {
+          items.push({
+            id: n.id,
+            _kind: "notice",
+            ts: n.updatedAt || n.ts || 0,
+            senderId: n.authorId,
+            senderName: n.authorName,
+            senderRole: "운영진(교수)",
+            title: n.title,
+            text: n.body
+          });
+        });
+
+        items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+        if (items.length === 0) {
+          feedEl.innerHTML = `<div class="feed-empty">아직 무전 기록이 없어요</div>`;
+          return;
+        }
+
+        feedEl.innerHTML = items.map((item) => {
+          const isMine = item.senderId === myId;
+
+          if (item._kind === "notice") {
+            return `
+              <div class="msg-card notice-in-feed">
+                <div class="msg-meta">
+                  <span class="msg-sender">📢 공지 · ${escapeHtml(item.senderName)}</span>
+                  <span>${formatTime(item.ts)}</span>
+                </div>
+                <div class="msg-body"><strong>${escapeHtml(item.title)}</strong>\n${escapeHtml(item.text)}</div>
+              </div>
+            `;
+          }
+
+          const cardClass = item.type === "emergency" ? "emergency" : (isMine ? "mine" : "");
+          const channelTag = item.type === "emergency"
+            ? `<span class="msg-tag" style="background:#ef4444;color:#fff;">🚨 긴급</span>`
+            : `<span class="msg-tag">${escapeHtml(item.channel)}</span>`;
+
+          if (item.type === "voice") {
+            const missed = !isMine && !state.heardIds.has(item.id);
+            const missedBadge = missed ? `<span class="msg-tag missed">못 들음</span>` : "";
+            const durText = item.durationSec ? `${item.durationSec.toFixed(1)}초` : "";
+            return `
+              <div class="msg-card ${cardClass}">
+                <div class="msg-meta">
+                  <span class="msg-sender">
+                    ${escapeHtml(item.senderName)}
+                    <span class="msg-tag">${escapeHtml(item.senderRole)}</span>
+                    ${channelTag}
+                    ${missedBadge}
+                  </span>
+                  <span>${formatTime(item.ts)}</span>
+                </div>
+                <div class="voice-row">
+                  <button type="button" class="btn-replay" data-play-id="${escapeHtml(item.id)}">▶ 다시 듣기</button>
+                  <span class="voice-dur">🎙️ 음성 무전 ${durText}</span>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="msg-card ${cardClass}">
+              <div class="msg-meta">
+                <span class="msg-sender">
+                  ${escapeHtml(item.senderName)}
+                  <span class="msg-tag">${escapeHtml(item.senderRole)}</span>
+                  ${channelTag}
+                </span>
+                <span>${formatTime(item.ts)}</span>
+              </div>
+              <div class="msg-body">${escapeHtml(item.text)}</div>
+            </div>
+          `;
+        }).join("");
+
+        feedEl.scrollTop = feedEl.scrollHeight;
+      }
+
+      // ===== 공지 보드 렌더링 =====
+      function renderNotices() {
+        const listEl = $("noticeList");
+        $("btnNewNotice").style.display = isAdmin() ? "inline-block" : "none";
+
+        const notices = Object.values(state.notices).sort((a, b) => (b.updatedAt || b.ts || 0) - (a.updatedAt || a.ts || 0));
+        if (notices.length === 0) {
+          listEl.innerHTML = `<div class="feed-empty">등록된 공지가 없습니다.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = notices.map((n) => `
+          <div class="card">
+            <div class="msg-meta">
+              <span class="msg-sender">${escapeHtml(n.authorName)} <span class="msg-tag">운영진</span></span>
+              <span>${formatTime(n.updatedAt || n.ts)}</span>
+            </div>
+            <h3 class="notice-title">${escapeHtml(n.title)}</h3>
+            <div class="msg-body">${escapeHtml(n.body)}</div>
+            ${isAdmin() ? `
+              <div class="notice-actions">
+                <button type="button" class="btn-secondary" data-edit-notice="${escapeHtml(n.id)}">수정</button>
+                <button type="button" class="btn-danger-sm" data-del-notice="${escapeHtml(n.id)}">삭제</button>
+              </div>
+            ` : ""}
+          </div>
+        `).join("");
+      }
+
+      // ===== 상황판 렌더링 =====
+      function renderStatuses() {
+        const grid = $("memberGrid");
+        const list = Object.values(state.statuses).sort((a, b) => {
+          // '지원 필요' 최상단 정렬
+          if (a.status === "지원 필요" && b.status !== "지원 필요") return -1;
+          if (b.status === "지원 필요" && a.status !== "지원 필요") return 1;
+          return (b.updatedAt || 0) - (a.updatedAt || 0);
+        });
+
+        $("memberCount").textContent = String(list.length);
+
+        if (list.length === 0) {
+          grid.innerHTML = `<div class="feed-empty">아직 상태를 등록한 참가자가 없습니다.</div>`;
+          return;
+        }
+
+        grid.innerHTML = list.map((s) => `
+          <div class="member-card" data-st="${escapeHtml(s.status || "정상")}">
+            <div class="member-top">
+              <span class="msg-sender">
+                ${escapeHtml(s.name)}
+                <span class="msg-tag">${escapeHtml(s.role)}</span>
+                ${s.team ? `<span class="msg-tag">${escapeHtml(s.team)}</span>` : ""}
+              </span>
+              <span class="member-status-pill">${escapeHtml(s.status || "정상")}</span>
+            </div>
+            <div style="font-size:14px; color:#cbd5e1;">
+              📍 ${escapeHtml(s.location || "위치 미입력")}
+            </div>
+            ${s.memo ? `<div style="font-size:14px; color:#94a3b8;">📝 ${escapeHtml(s.memo)}</div>` : ""}
+            <div style="font-size:12px; color:#64748b; text-align:right;">업데이트 ${formatTime(s.updatedAt)}</div>
+          </div>
+        `).join("");
+      }
+
+      // ===== 푸시투토크(PTT) 녹음 (Web Audio API -> 12kHz WAV) =====
+      let recStream = null;
+      let recSource = null;
+      let recProcessor = null;
+      let recChunks = [];
+      let isRecording = false;
+      let recStartTime = 0;
+      let recTimer = null;
+
+      async function startRecording() {
+        if (isRecording || !state.profile) return;
+        await unlockAudio(true);
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("이 브라우저에서는 마이크 녹음을 지원하지 않습니다. (HTTPS 필요)");
+          return;
+        }
+
+        try {
+          recStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+
+          const ctx = getAudioContext();
+          if (ctx.state === "suspended") await ctx.resume();
+
+          recChunks = [];
+          recSource = ctx.createMediaStreamSource(recStream);
+          recProcessor = ctx.createScriptProcessor(4096, 1, 1);
+          recProcessor.onaudioprocess = (e) => {
+            if (!isRecording) return;
+            const input = e.inputBuffer.getChannelData(0);
+            recChunks.push(new Float32Array(input));
+          };
+
+          recSource.connect(recProcessor);
+          recProcessor.connect(ctx.destination);
+
+          isRecording = true;
+          recStartTime = Date.now();
+          $("pttBtn").classList.add("recording");
+          $("pttLabel").textContent = "말하는 중...";
+          $("pttStatus").textContent = "🔴 녹음 중... 버튼에서 손을 떼면 전송됩니다";
+          playTone(740, 0.06, "sine", 0.2);
+
+          clearTimeout(recTimer);
+          recTimer = setTimeout(() => {
+            if (isRecording) stopRecording();
+          }, MAX_RECORD_MS);
+        } catch (err) {
+          console.error(err);
+          showToast("마이크 권한을 허용해 주세요.");
+          cleanupRecorder();
+        }
+      }
+
+      async function stopRecording() {
+        if (!isRecording) return;
+        isRecording = false;
+        clearTimeout(recTimer);
+
+        const durationSec = (Date.now() - recStartTime) / 1000;
+        const ctx = getAudioContext();
+        const sampleRate = ctx.sampleRate || 44100;
+        const chunksCopy = recChunks.slice();
+
+        cleanupRecorder();
+        $("pttBtn").classList.remove("recording");
+        $("pttLabel").textContent = "눌러서 말하기";
+
+        if (durationSec < 0.35 || chunksCopy.length === 0) {
+          $("pttStatus").textContent = "너무 짧습니다. 버튼을 길게 누르고 말씀해 주세요.";
+          return;
+        }
+
+        $("pttStatus").textContent = "음성 변환 및 전송 중...";
+        try {
+          const wavDataUrl = encodeWav12kBase64(chunksCopy, sampleRate);
+          const msg = {
+            id: genId("voice"),
+            type: "voice",
+            channel: state.channel,
+            senderId: state.profile.id,
+            senderName: state.profile.name,
+            senderRole: state.profile.role,
+            senderTeam: state.profile.team,
+            audioData: wavDataUrl,
+            durationSec,
+            ts: Date.now()
+          };
+          markHeard(msg.id);
+          await saveMessage(msg);
+          playTone(520, 0.07, "sine", 0.18);
+          $("pttStatus").textContent = `[${state.channel}] 음성 무전을 전송했습니다 (${durationSec.toFixed(1)}초)`;
+        } catch (e) {
+          console.error(e);
+          $("pttStatus").textContent = "전송 실패. 네트워크를 확인해 주세요.";
+        }
+      }
+
+      function cleanupRecorder() {
+        try {
+          if (recProcessor) { recProcessor.disconnect(); recProcessor = null; }
+          if (recSource) { recSource.disconnect(); recSource = null; }
+          if (recStream) { recStream.getTracks().forEach((t) => t.stop()); recStream = null; }
+        } catch {}
+      }// ===== 텍스트 무전 & 긴급호출 =====
+      async function sendTextMessage(text) {
+        const clean = (text || "").trim();
+        if (!clean || !state.profile) return;
+        await unlockAudio(true);
+
+        const msg = {
+          id: genId("txt"),
+          type: "text",
+          channel: state.channel,
+          senderId: state.profile.id,
+          senderName: state.profile.name,
+          senderRole: state.profile.role,
+          senderTeam: state.profile.team,
+          text: clean,
+          ts: Date.now()
+        };
+        await saveMessage(msg);
+      }
+
+      async function sendEmergency() {
+        if (!state.profile) return;
+        const ok = confirm("전원에게 긴급 호출(진동·경보음·빨간 알림)을 보낼까요?");
+        if (!ok) return;
+
+        await unlockAudio(true);
+        const note = prompt("긴급 상황을 짧게 입력하세요 (생략 가능):", "즉시 확인 및 집합 바랍니다!");
+        if (note === null) return;
+
+        const msg = {
+          id: genId("emg"),
+          type: "emergency",
+          channel: "전체",
+          senderId: state.profile.id,
+          senderName: state.profile.name,
+          senderRole: state.profile.role,
+          senderTeam: state.profile.team,
+          text: (note || "").trim() || "긴급 호출이 발령되었습니다!",
+          ts: Date.now()
+        };
+        await saveMessage(msg);
+        showToast("🚨 전원에게 긴급 호출을 전송했습니다.");
+      }
+
+      // ===== 프로필 관리 =====
+      function loadProfile() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROFILE) || "null");
+          if (saved && saved.id && saved.name && saved.role) {
+            state.profile = saved;
+            applyProfileUI();
+            return true;
+          }
+        } catch {}
+        return false;
+      }
+
+      function applyProfileUI() {
+        if (!state.profile) return;
+        $("headerName").textContent = state.profile.name;
+        const roleEl = $("headerRole");
+        roleEl.textContent = state.profile.role;
+        roleEl.className = "role-chip " + (
+          state.profile.role === "운영진(교수)" ? "admin" :
+          state.profile.role === "리더 학생" ? "leader" : "student"
+        );
+        $("headerTeam").textContent = state.profile.team ? `· ${state.profile.team}` : "";
+        renderNotices();
+        renderFeed();
+      }
+
+      function openProfileModal() {
+        if (state.profile) {
+          $("inputName").value = state.profile.name || "";
+          $("inputRole").value = state.profile.role || "학생";
+          $("inputTeam").value = state.profile.team || "";
+        }
+        $("profileModal").classList.add("show");
+      }
+
+      async function saveProfileFromModal() {
+        const name = $("inputName").value.trim();
+        const role = $("inputRole").value;
+        const team = $("inputTeam").value.trim();
+        if (!name) {
+          showToast("이름을 입력해 주세요.");
+          return;
+        }
+        state.profile = {
+          id: (state.profile && state.profile.id) || genId("user"),
+          name,
+          role,
+          team
+        };
+        localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(state.profile));
+        $("profileModal").classList.remove("show");
+        applyProfileUI();
+        await unlockAudio(true);
+
+        // 입장 시 상황판에 기본 상태 등록
+        await saveUserStatus({
+          id: state.profile.id,
+          name: state.profile.name,
+          role: state.profile.role,
+          team: state.profile.team,
+          status: state.myStatus,
+          location: $("myLocation").value.trim(),
+          memo: $("myMemo").value.trim(),
+          updatedAt: Date.now()
+        });
+        showToast(`${name}님으로 입장했습니다.`);
+      }
+
+      // ===== 이벤트 바인딩 =====
+      function bindEvents() {
+        // 하단 탭 전환
+        document.querySelectorAll(".nav-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+            document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+          });
+        });
+
+        // 채널 전환
+        $("channelBar").addEventListener("click", (e) => {
+          const btn = e.target.closest(".channel-btn");
+          if (!btn) return;
+          state.channel = btn.dataset.ch;
+          document.querySelectorAll(".channel-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          renderFeed();
+          showToast(`[${state.channel}] 채널로 전환했습니다.`);
+        });
+
+        // 상용구 6개 버튼
+        $("quickPhrases").addEventListener("click", (e) => {
+          const btn = e.target.closest(".phrase-btn");
+          if (!btn) return;
+          sendTextMessage(btn.dataset.phrase);
+        });
+
+        // 텍스트 전송
+        $("btnSendText").addEventListener("click", () => {
+          const val = $("msgInput").value;
+          $("msgInput").value = "";
+          sendTextMessage(val);
+        });
+        $("msgInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            $("btnSendText").click();
+          }
+        });
+
+        // 푸시투토크(PTT) 버튼 (모바일 터치 & PC 마우스 모두 지원)
+        const ptt = $("pttBtn");
+        ptt.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          ptt.setPointerCapture(e.pointerId);
+          startRecording();
+        });
+        const endPtt = (e) => {
+          e.preventDefault();
+          if (isRecording) stopRecording();
+        };
+        ptt.addEventListener("pointerup", endPtt);
+        ptt.addEventListener("pointercancel", endPtt);
+        ptt.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        // 무전 피드 내 '다시 듣기' 버튼
+        $("radioFeed").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-play-id]");
+          if (!btn) return;
+          const id = btn.dataset.playId;
+          const msg = state.messages[id];
+          if (!msg || !msg.audioData) return;
+          unlockAudio(true);
+          playVoiceData(id, msg.audioData, btn).then((ok) => {
+            if (ok) renderFeed();
+            else showToast("재생에 실패했습니다. 다시 눌러 주세요.");
+          });
+        });
+
+        // 소리 켜기 / 긴급 호출 / 긴급 닫기 / 프로필 수정
+        $("btnAudioUnlock").addEventListener("click", () => unlockAudio(false));
+        $("btnEmergency").addEventListener("click", sendEmergency);
+        $("btnEmergencyClose").addEventListener("click", () => $("emergencyOverlay").classList.remove("show"));
+        $("userBadge").addEventListener("click", openProfileModal);
+        $("btnSaveProfile").addEventListener("click", saveProfileFromModal);
+
+        // 공지 작성 / 수정 / 삭제 (운영진 전용)
+        $("btnNewNotice").addEventListener("click", () => {
+          if (!isAdmin()) return;
+          $("noticeModalTitle").textContent = "공지 작성";
+          $("editNoticeId").value = "";
+          $("noticeTitleInput").value = "";
+          $("noticeBodyInput").value = "";
+          $("noticeModal").classList.add("show");
+        });
+
+        $("btnCancelNotice").addEventListener("click", () => $("noticeModal").classList.remove("show"));
+
+        $("btnSubmitNotice").addEventListener("click", async () => {
+          if (!isAdmin()) return;
+          const title = $("noticeTitleInput").value.trim();
+          const body = $("noticeBodyInput").value.trim();
+          if (!title || !body) {
+            showToast("제목과 내용을 모두 입력해 주세요.");
+            return;
+          }
+          const editId = $("editNoticeId").value;
+          const existing = editId ? state.notices[editId] : null;
+          const notice = {
+            id: editId || genId("notice"),
+            title,
+            body,
+            authorId: state.profile.id,
+            authorName: state.profile.name,
+            ts: existing ? existing.ts : Date.now(),
+            updatedAt: Date.now()
+          };
+          await saveNotice(notice);
+          $("noticeModal").classList.remove("show");
+          showToast(editId ? "공지를 수정했습니다." : "공지를 등록했습니다.");
+        });
+
+        $("noticeList").addEventListener("click", async (e) => {
+          const editBtn = e.target.closest("[data-edit-notice]");
+          if (editBtn && isAdmin()) {
+            const n = state.notices[editBtn.dataset.editNotice];
+            if (!n) return;
+            $("noticeModalTitle").textContent = "공지 수정";
+            $("editNoticeId").value = n.id;
+            $("noticeTitleInput").value = n.title;
+            $("noticeBodyInput").value = n.body;
+            $("noticeModal").classList.add("show");
+            return;
+          }
+          const delBtn = e.target.closest("[data-del-notice]");
+          if (delBtn && isAdmin()) {
+            if (confirm("이 공지를 삭제할까요?")) {
+              await removeNotice(delBtn.dataset.delNotice);
+              showToast("공지를 삭제했습니다.");
+            }
+          }
+        });
+
+        // 상황판 상태 선택 / GPS / 저장
+        $("statusChips").addEventListener("click", (e) => {
+          const btn = e.target.closest(".status-chip");
+          if (!btn) return;
+          state.myStatus = btn.dataset.st;
+          document.querySelectorAll(".status-chip").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+
+        $("btnGps").addEventListener("click", () => {
+          if (!navigator.geolocation) {
+            showToast("이 기기에서 GPS를 지원하지 않습니다.");
+            return;
+          }
+          $("btnGps").textContent = "측정 중...";
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const lat = pos.coords.latitude.toFixed(5);
+              const lng = pos.coords.longitude.toFixed(5);
+              $("myLocation").value = `GPS (${lat}, ${lng})`;
+              $("btnGps").textContent = "📡 현재 위치";
+              showToast("현재 좌표를 입력했습니다.");
+            },
+            () => {
+              $("btnGps").textContent = "📡 현재 위치";
+              showToast("위치 권한을 허용해 주세요.");
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        });
+
+        $("btnSaveStatus").addEventListener("click", async () => {
+          if (!state.profile) return;
+          await saveUserStatus({
+            id: state.profile.id,
+            name: state.profile.name,
+            role: state.profile.role,
+            team: state.profile.team,
+            status: state.myStatus,
+            location: $("myLocation").value.trim(),
+            memo: $("myMemo").value.trim(),
+            updatedAt: Date.now()
+          });
+          showToast("내 상태를 업데이트했습니다.");
+        });
+      }
+
+      // ===== 앱 시작 =====
+      function init() {
+        loadHeardIds();
+        bindEvents();
+        initBackend(handleDataUpdate);
+        if (!loadProfile()) {
+          openProfileModal();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
