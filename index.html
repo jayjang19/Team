@@ -891,6 +891,7 @@
         audioReady: false,
         audioCtx: null,
         currentAudioEl: null,
+        currentBufferSrc: null, // 재생 중인 AudioBufferSourceNode (중지용)
         myStatus: "정상",
         lastEmergencyId: null
       };
@@ -1068,17 +1069,69 @@
         return "data:audio/wav;base64," + btoa(binary);
       }
 
+      // data:audio/wav;base64,... -> ArrayBuffer
+      function dataUrlToArrayBuffer(dataUrl) {
+        const comma = dataUrl.indexOf(",");
+        const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes.buffer;
+      }
+
       // 음성 WAV 재생 (자동재생 차단 시 false 반환 -> '못 들음' 유지)
+      // 1순위: 이미 잠금 해제된 AudioContext + decodeAudioData (iOS/Android 자동재생 정책 우회)
+      // 2순위: HTMLAudioElement(new Audio) 폴백
       async function playVoiceData(msgId, dataUrl, btnEl = null) {
+        // 재생 중인 소리 정지
+        if (state.currentAudioEl) {
+          try { state.currentAudioEl.pause(); } catch {}
+          state.currentAudioEl = null;
+        }
+        if (state.currentBufferSrc) {
+          try {
+            state.currentBufferSrc.onended = null;
+            state.currentBufferSrc.stop();
+          } catch {}
+          state.currentBufferSrc = null;
+        }
+        if (btnEl) btnEl.classList.add("playing");
+
+        // 1순위: Web Audio API
         try {
-          if (state.currentAudioEl) {
-            state.currentAudioEl.pause();
-            state.currentAudioEl = null;
+          const ctx = getAudioContext();
+          if (ctx.state === "suspended") {
+            // 제스처 없이 resume()이 끝나지 않는 경우를 대비해 짧게만 기다림
+            try {
+              await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+            } catch {}
           }
+          if (ctx.state === "running") {
+            const arrBuf = dataUrlToArrayBuffer(dataUrl);
+            const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
+            const src = ctx.createBufferSource();
+            src.buffer = audioBuf;
+            src.connect(ctx.destination);
+            state.currentBufferSrc = src;
+            src.onended = () => {
+              if (btnEl) btnEl.classList.remove("playing");
+              if (state.currentBufferSrc === src) state.currentBufferSrc = null;
+            };
+            src.start(0);
+            state.audioReady = true;
+            markHeard(msgId);
+            return true;
+          }
+        } catch (e) {
+          console.warn("Web Audio 재생 실패, HTMLAudioElement로 재시도:", e);
+        }
+
+        // 2순위 폴백: HTMLAudioElement
+        try {
           const audio = new Audio(dataUrl);
           audio.playsInline = true;
+          audio.setAttribute("playsinline", "");
           state.currentAudioEl = audio;
-          if (btnEl) btnEl.classList.add("playing");
           audio.onended = () => {
             if (btnEl) btnEl.classList.remove("playing");
           };
@@ -1702,6 +1755,12 @@
 
         // 소리 켜기 / 긴급 호출 / 긴급 닫기 / 프로필 수정
         $("btnAudioUnlock").addEventListener("click", () => unlockAudio(false));
+
+        // 첫 화면 터치 한 번(입장 버튼·PTT·탭 전환 등)으로 오디오 잠금 자동 해제
+        // (소리 켜기 버튼을 깜빡해도 동작하도록 보강)
+        document.addEventListener("pointerdown", () => {
+          if (!state.audioReady) unlockAudio(true);
+        }, { once: true });
         $("btnEmergency").addEventListener("click", sendEmergency);
         $("btnEmergencyClose").addEventListener("click", () => $("emergencyOverlay").classList.remove("show"));
         $("userBadge").addEventListener("click", openProfileModal);
