@@ -106,3 +106,15 @@
 - Firebase 설정 전에는 '로컬 체험 모드'로만 열려 다른 기기 간 전달은 되지 않습니다(한 기기에서 화면·버튼 확인용).
 - 제미나이는 공개 MQTT 같은 '가입 없는' 대안도 소개했지만, 코드는 Firebase 기준으로만 받았습니다(다른 서비스용 코드 없음).
 - 제미나이 답변 생성 중 응답이 두 차례 끊겼습니다(첫 답변은 CSS 중간에서 잘리고 앞 설명이 코드 안에 섞임). 파트 1/5~5/5로 나눠 다시 받아 해결했습니다.
+
+---
+
+## 배포 현황 (2026-12-23)
+
+- **GitHub 저장소**: https://github.com/jayjang19/Team (Public)
+- **배포 URL (GitHub Pages)**: https://jayjang19.github.io/Team/
+- **Firebase 프로젝트**: `jeju-walkie-2026` / Realtime Database 리전 `asia-southeast1`(싱가포르)
+  - databaseURL: `https://jeju-walkie-2026-default-rtdb.asia-southeast1.firebasedatabase.app`
+  - 요금제: Spark(무료)
+  - 보안 규칙: 테스트 모드 — **2027-01-22(KST) 만료**. 연수 종료(2027-01-02) 후에는 규칙을 `".read": false, ".write": false`로 닫을 것.
+- **방 ID**: `jeju-camp-2026`
