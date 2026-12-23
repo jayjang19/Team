@@ -156,15 +156,33 @@
     }
 
     .btn-audio-unlock {
-      padding: 8px 10px;
+      padding: 6px 9px;
       border-radius: 10px;
       background: var(--surface-2);
       color: #fde047;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+      max-width: 138px;
     }
     .btn-audio-unlock.ready {
       color: var(--success);
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.55);
+    }
+    .btn-audio-unlock.off {
+      color: #94a3b8;
+    }
+    .ver-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      font-size: 10px;
+      font-weight: 800;
+      vertical-align: middle;
     }
 
     .btn-emergency {
@@ -523,6 +541,96 @@
       font-weight: 700;
     }
 
+    .btn-danger {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--danger);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    /* 운영진(관리자) 전용 UI */
+    .admin-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #2e1065;
+      border-bottom: 1px solid #4c1d95;
+      font-size: 12px;
+      color: #ddd6fe;
+      flex-shrink: 0;
+    }
+    .admin-bar.admin-bar-on {
+      background: #172554;
+      border-bottom-color: #1d4ed8;
+      color: #bfdbfe;
+    }
+    .btn-verify {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #f59e0b;
+      color: #1f2937;
+      font-size: 12.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .btn-clear-feed {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #7f1d1d;
+      color: #fecaca;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .msg-meta-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .msg-admin {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .btn-admin-mini {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .btn-admin-mini.danger {
+      background: #7f1d1d;
+      color: #fecaca;
+    }
+    .btn-admin-mini:active {
+      transform: scale(0.96);
+    }
+    .msg-tag.edited {
+      background: #334155;
+      color: #93c5fd;
+    }
+    .pw-error {
+      margin-top: 6px;
+      color: #fca5a5;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .pw-hint {
+      margin-top: 6px;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--surface-2);
@@ -723,7 +831,9 @@
       </div>
     </div>
     <div class="header-actions">
-      <button type="button" class="btn-audio-unlock" id="btnAudioUnlock">🔊 소리 켜기</button>
+      <button type="button" class="btn-audio-unlock" id="btnAudioUnlock" title="소리 항상 켜기 (v3)">
+        <span id="btnAudioUnlockLabel">🔊 탭하여 항상 켜기</span><span class="ver-badge" id="verBadge">v3</span>
+      </button>
       <button type="button" class="btn-emergency" id="btnEmergency">🚨 긴급</button>
     </div>
   </header>
@@ -746,6 +856,15 @@
         <button type="button" class="channel-btn active" data-ch="전체">📻 전체</button>
         <button type="button" class="channel-btn" data-ch="운영진">🛡️ 운영진</button>
         <button type="button" class="channel-btn" data-ch="리더">⭐ 리더</button>
+      </div>
+
+      <div class="admin-bar" id="adminVerifyBar" style="display:none;">
+        <span>🔒 운영진 권한이 잠겨 있습니다.</span>
+        <button type="button" class="btn-verify" id="btnAdminVerifyFeed">🔑 관리자 인증</button>
+      </div>
+      <div class="admin-bar admin-bar-on" id="adminFeedBar" style="display:none;">
+        <span>🛡️ 운영진 모드 · 삭제·수정 가능</span>
+        <button type="button" class="btn-clear-feed" id="btnClearMessages">운영진: 전체 기록 비우기</button>
       </div>
 
       <div class="feed" id="radioFeed">
@@ -781,7 +900,10 @@
       <div class="panel-scroll">
         <div class="section-header">
           <h2 class="section-title">📢 연수 공지 보드</h2>
-          <button type="button" class="btn-primary" id="btnNewNotice" style="display:none;">+ 공지 작성</button>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+            <button type="button" class="btn-verify" id="btnAdminVerifyNotice" style="display:none;">🔑 관리자 인증</button>
+            <button type="button" class="btn-primary" id="btnNewNotice" style="display:none;">+ 공지 작성</button>
+          </div>
         </div>
         <div id="noticeList" style="display:flex; flex-direction:column; gap:10px;"></div>
       </div>
@@ -842,6 +964,12 @@
         <label class="field-label" for="inputTeam">소속 조</label>
         <input type="text" class="field-input" id="inputTeam" placeholder="예: 1조 / 운영본부" maxlength="20" />
       </div>
+      <div id="adminPwRow" style="display:none;">
+        <label class="field-label" for="inputAdminPw">관리자 비밀번호</label>
+        <input type="password" class="field-input" id="inputAdminPw" inputmode="numeric" autocomplete="off" placeholder="운영진 비밀번호" />
+        <div class="pw-hint" id="adminPwHint">운영진(교수) 역할은 관리자 비밀번호를 입력해야 활성화됩니다.</div>
+        <div class="pw-error" id="adminPwError" style="display:none;">비밀번호가 일치하지 않습니다. 다시 확인해 주세요.</div>
+      </div>
       <button type="button" class="btn-primary" id="btnSaveProfile" style="padding:14px;">저장하고 입장하기</button>
     </div>
   </div>
@@ -864,20 +992,106 @@
         <button type="button" class="btn-primary" id="btnSubmitNotice">저장</button>
       </div>
     </div>
+  </div>
+
+  <!-- 무전 내용 수정 모달 (운영진 전용 · 텍스트/긴급호출만) -->
+  <div class="modal-backdrop" id="msgEditModal">
+    <div class="modal-box">
+      <h3>✏️ 무전 내용 수정</h3>
+      <input type="hidden" id="editMsgId" />
+      <div>
+        <label class="field-label" for="msgEditInput">내용</label>
+        <textarea class="field-textarea" id="msgEditInput" placeholder="무전 내용을 입력하세요" maxlength="200"></textarea>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btnCancelMsgEdit">취소</button>
+        <button type="button" class="btn-primary" id="btnSubmitMsgEdit">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 참가자 상태 수정 모달 (운영진 전용) -->
+  <div class="modal-backdrop" id="statusEditModal">
+    <div class="modal-box">
+      <h3>✏️ 참가자 상태 수정</h3>
+      <input type="hidden" id="editStatusId" />
+      <div>
+        <label class="field-label">참가자</label>
+        <div id="statusEditWho" style="font-weight:700;"></div>
+      </div>
+      <div>
+        <label class="field-label" for="statusEditState">상태</label>
+        <select class="field-select" id="statusEditState">
+          <option value="정상">정상</option>
+          <option value="이동 중">이동 중</option>
+          <option value="도착">도착</option>
+          <option value="지원 필요">지원 필요</option>
+          <option value="휴식 중">휴식 중</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="statusEditLocation">위치</label>
+        <input type="text" class="field-input" id="statusEditLocation" placeholder="위치" maxlength="60" />
+      </div>
+      <div>
+        <label class="field-label" for="statusEditMemo">메모</label>
+        <input type="text" class="field-input" id="statusEditMemo" placeholder="메모" maxlength="100" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btnCancelStatusEdit">취소</button>
+        <button type="button" class="btn-primary" id="btnSubmitStatusEdit">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 비밀번호 인증 모달 -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal-box">
+      <h3>🔑 관리자 인증</h3>
+      <p style="margin:0; color:#cbd5e1; font-size:14px; line-height:1.5;">무전·공지·상황판의 수정·삭제는 운영진(교수) 권한입니다. 관리자 비밀번호를 입력해 주세요.</p>
+      <div>
+        <label class="field-label" for="adminPwInput">관리자 비밀번호</label>
+        <input type="password" class="field-input" id="adminPwInput" inputmode="numeric" autocomplete="off" placeholder="관리자 비밀번호" />
+        <div class="pw-error" id="adminPwModalError" style="display:none;">비밀번호가 일치하지 않습니다. 다시 확인해 주세요.</div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btnCancelAdminPw">취소</button>
+        <button type="button" class="btn-primary" id="btnSubmitAdminPw">인증</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공통 확인(삭제) 모달 -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box">
+      <h3 id="confirmTitle">확인</h3>
+      <p id="confirmMessage" style="margin:0; color:#cbd5e1; line-height:1.5;"></p>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" class="btn-secondary" id="btnConfirmCancel">취소</button>
+        <button type="button" class="btn-danger" id="btnConfirmOk">삭제</button>
+      </div>
+    </div>
   </div><script>
     (() => {
       // ===== 상태 및 상수 =====
       const STORAGE_KEYS = {
         PROFILE: "jeju_ptt_profile_v1",
         HEARD: "jeju_ptt_heard_v1",
-        LOCAL_DB: "jeju_ptt_local_db_v1"
+        LOCAL_DB: "jeju_ptt_local_db_v1",
+        ALWAYS_SOUND: "walkie_always_sound"
       };
+
+      const APP_VERSION = "v3";
+      // 관리자 비밀번호는 평문을 두지 않고 솔트 붙인 SHA-256 해시로만 비교합니다.
+      // (공개 GitHub Pages의 클라이언트 잠금: 학생 실수 방지·간편 제한용이며 완전한 서버 보안은 아닙니다.)
+      const ADMIN_PW_SALT = "jeju-walkie-admin:";
+      const ADMIN_PW_HASH = "c7d50617dd035a84590ff2a8b2919439a14e6c2a50f8a177d1b84111c69d4fcf";
 
       const TARGET_SAMPLE_RATE = 12000; // 12kHz 모노 16-bit WAV
       const MAX_RECORD_MS = 15000;      // 최대 녹음 15초
 
       const state = {
-        profile: null,          // { id, name, role, team }
+        profile: null,          // { id, name, role, team, adminVerifiedHash? }
         channel: "전체",        // 전체 | 운영진 | 리더
         isLive: false,          // Firebase 연결 여부
         db: null,
@@ -892,6 +1106,10 @@
         audioCtx: null,
         currentAudioEl: null,
         currentBufferSrc: null, // 재생 중인 AudioBufferSourceNode (중지용)
+        currentVoiceFinish: null, // 현재 재생 완료 처리 함수
+        voiceQueue: [],         // 자동재생 대기열
+        voicePlaying: false,    // 재생 루프 동작 중 여부
+        alwaysSound: true,      // 소리 항상 켜기(기본 ON, localStorage 유지)
         myStatus: "정상",
         lastEmergencyId: null
       };
@@ -945,8 +1163,181 @@
         localStorage.setItem(STORAGE_KEYS.HEARD, JSON.stringify(arr));
       }
 
+      // ===== 운영진(관리자) 권한 =====
+      function isAdminRole() {
+        return !!(state.profile && state.profile.role === "운영진(교수)");
+      }
+
+      // 운영진 역할 + 관리자 비밀번호 인증(adminVerifiedHash)까지 있어야 실제 관리 권한
       function isAdmin() {
-        return state.profile && state.profile.role === "운영진(교수)";
+        return isAdminRole() && state.profile.adminVerifiedHash === ADMIN_PW_HASH;
+      }
+
+      function updateAdminUI() {
+        const role = isAdminRole();
+        const admin = isAdmin();
+        const needVerify = role && !admin;
+        ["btnAdminVerifyFeed", "btnAdminVerifyNotice"].forEach((id) => {
+          const el = $(id);
+          if (el) el.style.display = needVerify ? "inline-block" : "none";
+        });
+        const vb = $("adminVerifyBar");
+        if (vb) vb.style.display = needVerify ? "flex" : "none";
+        const fb = $("adminFeedBar");
+        if (fb) fb.style.display = admin ? "flex" : "none";
+      }
+
+      // 비밀번호는 평문 비교 없이 UTF-8 → SHA-256(hex) 해시로 비교
+      async function sha256Hex(text) {
+        try {
+          if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+            const data = new TextEncoder().encode(text);
+            const buf = await window.crypto.subtle.digest("SHA-256", data);
+            return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+          }
+        } catch (e) {
+          console.warn("crypto.subtle 해시 실패, 내장 구현으로 대체:", e);
+        }
+        return sha256Fallback(text);
+      }
+
+      // http(비보안 컨텍스트) 등 crypto.subtle이 없는 환경용 순수 JS SHA-256
+      function sha256Fallback(str) {
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        const K = [
+          0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+          0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+          0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+          0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+          0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+          0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+          0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+          0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+        const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+        const bytes = [];
+        for (let i = 0; i < str.length; i++) {
+          const c = str.charCodeAt(i);
+          if (c < 0x80) bytes.push(c);
+          else if (c < 0x800) { bytes.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+          else { bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+        }
+        const bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while (bytes.length % 64 !== 56) bytes.push(0);
+        bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+        for (let off = 0; off < bytes.length; off += 64) {
+          const w = new Array(64).fill(0);
+          for (let i = 0; i < 16; i++) {
+            w[i] = ((bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3]) >>> 0;
+          }
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+          }
+          let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+          for (let i = 0; i < 64; i++) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+          }
+          H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+          H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+        }
+        return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+      }
+
+      async function checkAdminPassword(pw) {
+        const clean = String(pw || "").trim();
+        if (!clean) return false;
+        const hash = await sha256Hex(ADMIN_PW_SALT + clean);
+        return hash === ADMIN_PW_HASH;
+      }
+
+      // ===== 소리 항상 켜기 =====
+      function loadAlwaysSound() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.ALWAYS_SOUND);
+          if (raw === null) return true; // 기본값 ON
+          return raw !== "false";
+        } catch {
+          return true;
+        }
+      }
+
+      function saveAlwaysSound(on) {
+        state.alwaysSound = !!on;
+        try {
+          localStorage.setItem(STORAGE_KEYS.ALWAYS_SOUND, state.alwaysSound ? "true" : "false");
+        } catch {}
+        updateSoundButton();
+      }
+
+      function isAudioRunning() {
+        return !!(state.audioCtx && state.audioCtx.state === "running");
+      }
+
+      function updateSoundButton() {
+        const btn = $("btnAudioUnlock");
+        const label = $("btnAudioUnlockLabel");
+        if (!btn || !label) return;
+        if (!state.alwaysSound) {
+          label.textContent = "🔇 소리 꺼짐";
+          btn.classList.remove("ready");
+          btn.classList.add("off");
+          btn.title = `소리 자동 재생 꺼짐 · ${APP_VERSION} — 눌러서 항상 켜기`;
+        } else if (isAudioRunning()) {
+          label.textContent = "🔊 항상 켜짐";
+          btn.classList.add("ready");
+          btn.classList.remove("off");
+          btn.title = `소리 항상 켜짐 · ${APP_VERSION} — 새 무전이 오면 자동으로 재생됩니다. 눌러서 끄기`;
+        } else {
+          label.textContent = "🔊 탭하여 항상 켜기";
+          btn.classList.remove("ready", "off");
+          btn.title = `소리 항상 켜기 대기 · ${APP_VERSION} — 화면을 한 번 터치하면 자동 재생이 켜집니다`;
+        }
+      }
+
+      async function resumeAudioIfNeeded() {
+        if (!state.alwaysSound) return;
+        const ctx = state.audioCtx;
+        if (ctx && ctx.state === "suspended") {
+          try {
+            await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+          } catch {}
+          if (ctx.state === "running") state.audioReady = true;
+          updateSoundButton();
+        }
+      }
+
+      // ===== 공통 확인(삭제) 모달 =====
+      let confirmResolver = null;
+      function showConfirm(opts = {}) {
+        return new Promise((resolve) => {
+          if (confirmResolver) {
+            const prev = confirmResolver;
+            confirmResolver = null;
+            prev(false);
+          }
+          confirmResolver = resolve;
+          $("confirmTitle").textContent = opts.title || "확인";
+          $("confirmMessage").textContent = opts.message || "";
+          $("btnConfirmOk").textContent = opts.okText || "삭제";
+          $("confirmModal").classList.add("show");
+        });
+      }
+      function closeConfirm(result) {
+        $("confirmModal").classList.remove("show");
+        if (confirmResolver) {
+          const r = confirmResolver;
+          confirmResolver = null;
+          r(!!result);
+        }
       }
 
       // ===== 오디오 컨텍스트 & 효과음 & 12kHz WAV 인코딩 =====
@@ -961,22 +1352,43 @@
       async function unlockAudio(silent = false) {
         try {
           const ctx = getAudioContext();
-          if (ctx.state === "suspended") await ctx.resume();
-          // iOS Safari 잠금 해제용 무음 버퍼 재생
-          const buf = ctx.createBuffer(1, 1, 22050);
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          src.connect(ctx.destination);
-          src.start(0);
+          if (ctx.state === "suspended") {
+            // 제스처 없이 resume()이 끝나지 않는 경우를 대비해 짧게만 기다림
+            try {
+              await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 500))]);
+            } catch {}
+          }
+          if (ctx.state === "running") {
+            // iOS Safari 잠금 해제용 무음 버퍼 재생
+            const buf = ctx.createBuffer(1, 1, 22050);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.start(0);
 
-          state.audioReady = true;
-          const btn = $("btnAudioUnlock");
-          btn.textContent = "🔊 소리 켜짐";
-          btn.classList.add("ready");
-          if (!silent) showToast("소리 자동 재생이 활성화되었습니다.");
-        } catch (e) {
+            state.audioReady = true;
+            updateSoundButton();
+            if (!silent) {
+              showToast(state.alwaysSound
+                ? `🔊 소리 항상 켜짐 · ${APP_VERSION}: 새 무전이 오면 자동으로 들립니다.`
+                : "🔊 소리가 켜졌습니다. (토글로 항상 켜기를 켤 수 있습니다)");
+            }
+            return true;
+          }
+          updateSoundButton();
           if (!silent) showToast("소리 활성화를 위해 화면을 한 번 터치해 주세요.");
+          return false;
+        } catch (e) {
+          updateSoundButton();
+          if (!silent) showToast("소리 활성화를 위해 화면을 한 번 터치해 주세요.");
+          return false;
         }
+      }
+
+      // 항상 켜기 상태에서 페이지 어디든 첫 터치/키 입력이 오면 자동 잠금 해제 재시도
+      function tryAutoUnlock() {
+        if (!state.alwaysSound) return;
+        if (!isAudioRunning()) unlockAudio(true);
       }
 
       function playTone(freq = 880, dur = 0.12, type = "sine", vol = 0.25) {
@@ -1082,8 +1494,8 @@
       // 음성 WAV 재생 (자동재생 차단 시 false 반환 -> '못 들음' 유지)
       // 1순위: 이미 잠금 해제된 AudioContext + decodeAudioData (iOS/Android 자동재생 정책 우회)
       // 2순위: HTMLAudioElement(new Audio) 폴백
-      async function playVoiceData(msgId, dataUrl, btnEl = null) {
-        // 재생 중인 소리 정지
+      // 재생이 끝날 때(또는 실패·중지 시) Promise가 resolve되도록 해 대기열이 순서대로 이어지게 함.
+      function stopCurrentVoice() {
         if (state.currentAudioEl) {
           try { state.currentAudioEl.pause(); } catch {}
           state.currentAudioEl = null;
@@ -1095,7 +1507,21 @@
           } catch {}
           state.currentBufferSrc = null;
         }
-        if (btnEl) btnEl.classList.add("playing");
+        if (state.currentVoiceFinish) {
+          const f = state.currentVoiceFinish;
+          state.currentVoiceFinish = null;
+          try { f(); } catch {}
+        }
+      }
+
+      async function playVoiceClip(msgId, dataUrl, btnEl, onStart) {
+        let notified = false;
+        const notify = (ok) => {
+          if (notified) return;
+          notified = true;
+          try { if (onStart) onStart(ok); } catch {}
+        };
+        let played = false;
 
         // 1순위: Web Audio API
         try {
@@ -1109,17 +1535,29 @@
           if (ctx.state === "running") {
             const arrBuf = dataUrlToArrayBuffer(dataUrl);
             const audioBuf = await ctx.decodeAudioData(arrBuf.slice(0));
-            const src = ctx.createBufferSource();
-            src.buffer = audioBuf;
-            src.connect(ctx.destination);
-            state.currentBufferSrc = src;
-            src.onended = () => {
-              if (btnEl) btnEl.classList.remove("playing");
-              if (state.currentBufferSrc === src) state.currentBufferSrc = null;
-            };
-            src.start(0);
-            state.audioReady = true;
-            markHeard(msgId);
+            played = true;
+            await new Promise((resolve) => {
+              const src = ctx.createBufferSource();
+              src.buffer = audioBuf;
+              src.connect(ctx.destination);
+              state.currentBufferSrc = src;
+              if (btnEl) btnEl.classList.add("playing");
+              let settled = false;
+              const finish = () => {
+                if (settled) return;
+                settled = true;
+                if (btnEl) btnEl.classList.remove("playing");
+                if (state.currentBufferSrc === src) state.currentBufferSrc = null;
+                if (state.currentVoiceFinish === finish) state.currentVoiceFinish = null;
+                resolve();
+              };
+              state.currentVoiceFinish = finish;
+              src.onended = finish;
+              src.start(0);
+              state.audioReady = true;
+              markHeard(msgId);
+              notify(true);
+            });
             return true;
           }
         } catch (e) {
@@ -1132,15 +1570,68 @@
           audio.playsInline = true;
           audio.setAttribute("playsinline", "");
           state.currentAudioEl = audio;
-          audio.onended = () => {
-            if (btnEl) btnEl.classList.remove("playing");
-          };
-          await audio.play();
-          markHeard(msgId);
-          return true;
-        } catch {
-          if (btnEl) btnEl.classList.remove("playing");
-          return false;
+          await new Promise((resolve) => {
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              if (btnEl) btnEl.classList.remove("playing");
+              if (state.currentAudioEl === audio) state.currentAudioEl = null;
+              if (state.currentVoiceFinish === finish) state.currentVoiceFinish = null;
+              resolve();
+            };
+            state.currentVoiceFinish = finish;
+            audio.onended = finish;
+            audio.onerror = finish;
+            if (btnEl) btnEl.classList.add("playing");
+            audio.play().then(() => {
+              played = true;
+              markHeard(msgId);
+              notify(true);
+            }).catch(() => finish());
+          });
+        } catch (e) {
+          console.warn("HTMLAudio 재생 실패:", e);
+        }
+
+        if (played) return true;
+        notify(false);
+        return false;
+      }
+
+      // 자동재생 대기열: 동시에 여러 음성이 들어와도 앞 음성을 끊지 않고 순서대로 재생
+      function enqueueVoicePlayback(job) {
+        state.voiceQueue.push(job);
+        processVoiceQueue();
+      }
+
+      async function processVoiceQueue() {
+        if (state.voicePlaying) return;
+        state.voicePlaying = true;
+        try {
+          while (state.voiceQueue.length > 0) {
+            const job = state.voiceQueue.shift();
+            const ok = await playVoiceClip(job.msgId, job.dataUrl, job.btnEl || null, (started) => {
+              if (job.auto) {
+                if (started) {
+                  showToast(`🔊 ${job.senderName || "참가자"} 님 음성 재생 중`, 1800);
+                } else {
+                  showToast("🔇 소리 잠김 — 상단 소리 버튼이나 화면을 터치해 주세요", 3200);
+                }
+              } else if (!started) {
+                showToast("재생에 실패했습니다. 다시 눌러 주세요.");
+              }
+            });
+            if (job.auto && !ok) {
+              // 잠금 등으로 재생하지 못한 경우: '못 들음' 배지가 남고, ▶ 다시 듣기로 들을 수 있음
+              renderFeed();
+              continue;
+            }
+            renderFeed();
+          }
+        } finally {
+          state.voicePlaying = false;
+          renderFeed();
         }
       }
 
@@ -1231,14 +1722,67 @@
         }
       }
 
-      async function removeNotice(id) {
+      // ===== 운영진(관리자) 수정·삭제용 백엔드 (Firebase / 로컬 체험 모드 동일 동작) =====
+      async function updateMessage(id, patch) {
+        if (state.isLive) {
+          await state.roomRef.child("messages").child(id).update(patch);
+        } else {
+          const local = readLocalDb();
+          if (local.messages && local.messages[id]) {
+            local.messages[id] = { ...local.messages[id], ...patch };
+            writeLocalDb(local);
+            state.messages = local.messages;
+            handleDataUpdate("messages");
+          }
+        }
+      }
+
+      async function deleteMessage(id) {
+        if (state.isLive) {
+          await state.roomRef.child("messages").child(id).remove();
+        } else {
+          const local = readLocalDb();
+          if (local.messages) delete local.messages[id];
+          writeLocalDb(local);
+          state.messages = local.messages || {};
+          handleDataUpdate("messages");
+        }
+      }
+
+      async function clearMessages() {
+        if (state.isLive) {
+          await state.roomRef.child("messages").remove();
+        } else {
+          const local = readLocalDb();
+          local.messages = {};
+          writeLocalDb(local);
+          state.messages = {};
+          handleDataUpdate("messages");
+        }
+      }
+
+      async function updateNotice(id, patch) {
+        if (state.isLive) {
+          await state.roomRef.child("notices").child(id).update(patch);
+        } else {
+          const local = readLocalDb();
+          if (local.notices && local.notices[id]) {
+            local.notices[id] = { ...local.notices[id], ...patch };
+            writeLocalDb(local);
+            state.notices = local.notices;
+            handleDataUpdate("notices");
+          }
+        }
+      }
+
+      async function deleteNotice(id) {
         if (state.isLive) {
           await state.roomRef.child("notices").child(id).remove();
         } else {
           const local = readLocalDb();
-          delete local.notices[id];
+          if (local.notices) delete local.notices[id];
           writeLocalDb(local);
-          state.notices = local.notices;
+          state.notices = local.notices || {};
           handleDataUpdate("notices");
         }
       }
@@ -1254,7 +1798,35 @@
           state.statuses = local.statuses;
           handleDataUpdate("statuses");
         }
-      }// ===== 데이터 변경 처리 & 실시간 수신 =====
+      }
+
+      async function updateStatus(id, patch) {
+        if (state.isLive) {
+          await state.roomRef.child("statuses").child(id).update(patch);
+        } else {
+          const local = readLocalDb();
+          if (local.statuses && local.statuses[id]) {
+            local.statuses[id] = { ...local.statuses[id], ...patch };
+            writeLocalDb(local);
+            state.statuses = local.statuses;
+            handleDataUpdate("statuses");
+          }
+        }
+      }
+
+      async function deleteStatus(id) {
+        if (state.isLive) {
+          await state.roomRef.child("statuses").child(id).remove();
+        } else {
+          const local = readLocalDb();
+          if (local.statuses) delete local.statuses[id];
+          writeLocalDb(local);
+          state.statuses = local.statuses || {};
+          handleDataUpdate("statuses");
+        }
+      }
+
+      // ===== 데이터 변경 처리 & 실시간 수신 =====
       function handleDataUpdate(kind) {
         if (kind === "messages" || kind === "all") {
           const list = Object.values(state.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -1276,14 +1848,19 @@
                 continue;
               }
 
-              // 현재 채널의 타인 음성 무전 -> 자동 재생 시도
+              // 현재 채널의 타인 음성 무전 -> 자동 재생 시도 ('소리 항상 켜기'가 켜져 있을 때만)
               if (m.type === "voice" && !isMine && m.channel === state.channel && m.audioData) {
-                playTone(920, 0.08, "sine", 0.2);
-                playVoiceData(m.id, m.audioData).then((ok) => {
-                  if (ok) renderFeed();
-                });
+                if (state.alwaysSound) {
+                  playTone(920, 0.08, "sine", 0.2);
+                  enqueueVoicePlayback({
+                    msgId: m.id,
+                    dataUrl: m.audioData,
+                    auto: true,
+                    senderName: m.senderName
+                  });
+                }
               } else if (m.type === "text" && !isMine && m.channel === state.channel) {
-                playTone(660, 0.08, "sine", 0.15);
+                if (state.alwaysSound) playTone(660, 0.08, "sine", 0.15);
               }
             }
           }
@@ -1310,6 +1887,8 @@
       function renderFeed() {
         const feedEl = $("radioFeed");
         const myId = state.profile ? state.profile.id : "";
+        const admin = isAdmin();
+        updateAdminUI();
 
         // 현재 채널 메시지 + 긴급호출 + 공지 통합
         const items = [];
@@ -1342,11 +1921,19 @@
           const isMine = item.senderId === myId;
 
           if (item._kind === "notice") {
+            const noticeAdmin = admin ? `
+              <span class="msg-admin">
+                <button type="button" class="btn-admin-mini" data-edit-notice="${escapeHtml(item.id)}">✏️ 수정</button>
+                <button type="button" class="btn-admin-mini danger" data-del-notice="${escapeHtml(item.id)}">🗑 삭제</button>
+              </span>` : "";
             return `
               <div class="msg-card notice-in-feed">
                 <div class="msg-meta">
                   <span class="msg-sender">📢 공지 · ${escapeHtml(item.senderName)}</span>
-                  <span>${formatTime(item.ts)}</span>
+                  <div class="msg-meta-right">
+                    <span>${formatTime(item.ts)}</span>
+                    ${noticeAdmin}
+                  </div>
                 </div>
                 <div class="msg-body"><strong>${escapeHtml(item.title)}</strong>\n${escapeHtml(item.text)}</div>
               </div>
@@ -1357,6 +1944,12 @@
           const channelTag = item.type === "emergency"
             ? `<span class="msg-tag" style="background:#ef4444;color:#fff;">🚨 긴급</span>`
             : `<span class="msg-tag">${escapeHtml(item.channel)}</span>`;
+          const editedTag = item.editedAt ? `<span class="msg-tag edited">수정됨</span>` : "";
+          const adminBtns = admin ? `
+            <span class="msg-admin">
+              ${item.type === "voice" ? "" : `<button type="button" class="btn-admin-mini" data-msg-edit="${escapeHtml(item.id)}">✏️ 수정</button>`}
+              <button type="button" class="btn-admin-mini danger" data-msg-del="${escapeHtml(item.id)}">🗑 삭제</button>
+            </span>` : "";
 
           if (item.type === "voice") {
             const missed = !isMine && !state.heardIds.has(item.id);
@@ -1371,7 +1964,10 @@
                     ${channelTag}
                     ${missedBadge}
                   </span>
-                  <span>${formatTime(item.ts)}</span>
+                  <div class="msg-meta-right">
+                    <span>${formatTime(item.ts)}</span>
+                    ${adminBtns}
+                  </div>
                 </div>
                 <div class="voice-row">
                   <button type="button" class="btn-replay" data-play-id="${escapeHtml(item.id)}">▶ 다시 듣기</button>
@@ -1388,8 +1984,12 @@
                   ${escapeHtml(item.senderName)}
                   <span class="msg-tag">${escapeHtml(item.senderRole)}</span>
                   ${channelTag}
+                  ${editedTag}
                 </span>
-                <span>${formatTime(item.ts)}</span>
+                <div class="msg-meta-right">
+                  <span>${formatTime(item.ts)}</span>
+                  ${adminBtns}
+                </div>
               </div>
               <div class="msg-body">${escapeHtml(item.text)}</div>
             </div>
@@ -1403,6 +2003,7 @@
       function renderNotices() {
         const listEl = $("noticeList");
         $("btnNewNotice").style.display = isAdmin() ? "inline-block" : "none";
+        updateAdminUI();
 
         const notices = Object.values(state.notices).sort((a, b) => (b.updatedAt || b.ts || 0) - (a.updatedAt || a.ts || 0));
         if (notices.length === 0) {
@@ -1414,16 +2015,18 @@
           <div class="card">
             <div class="msg-meta">
               <span class="msg-sender">${escapeHtml(n.authorName)} <span class="msg-tag">운영진</span></span>
-              <span>${formatTime(n.updatedAt || n.ts)}</span>
+              <div class="msg-meta-right">
+                <span>${formatTime(n.updatedAt || n.ts)}</span>
+                ${isAdmin() ? `
+                  <span class="msg-admin">
+                    <button type="button" class="btn-admin-mini" data-edit-notice="${escapeHtml(n.id)}">✏️ 수정</button>
+                    <button type="button" class="btn-admin-mini danger" data-del-notice="${escapeHtml(n.id)}">🗑 삭제</button>
+                  </span>
+                ` : ""}
+              </div>
             </div>
             <h3 class="notice-title">${escapeHtml(n.title)}</h3>
             <div class="msg-body">${escapeHtml(n.body)}</div>
-            ${isAdmin() ? `
-              <div class="notice-actions">
-                <button type="button" class="btn-secondary" data-edit-notice="${escapeHtml(n.id)}">수정</button>
-                <button type="button" class="btn-danger-sm" data-del-notice="${escapeHtml(n.id)}">삭제</button>
-              </div>
-            ` : ""}
           </div>
         `).join("");
       }
@@ -1431,21 +2034,22 @@
       // ===== 상황판 렌더링 =====
       function renderStatuses() {
         const grid = $("memberGrid");
-        const list = Object.values(state.statuses).sort((a, b) => {
+        const entries = Object.entries(state.statuses).sort((a, b) => {
+          const sa = a[1], sb = b[1];
           // '지원 필요' 최상단 정렬
-          if (a.status === "지원 필요" && b.status !== "지원 필요") return -1;
-          if (b.status === "지원 필요" && a.status !== "지원 필요") return 1;
-          return (b.updatedAt || 0) - (a.updatedAt || 0);
+          if (sa.status === "지원 필요" && sb.status !== "지원 필요") return -1;
+          if (sb.status === "지원 필요" && sa.status !== "지원 필요") return 1;
+          return (sb.updatedAt || 0) - (sa.updatedAt || 0);
         });
 
-        $("memberCount").textContent = String(list.length);
+        $("memberCount").textContent = String(entries.length);
 
-        if (list.length === 0) {
+        if (entries.length === 0) {
           grid.innerHTML = `<div class="feed-empty">아직 상태를 등록한 참가자가 없습니다.</div>`;
           return;
         }
 
-        grid.innerHTML = list.map((s) => `
+        grid.innerHTML = entries.map(([sid, s]) => `
           <div class="member-card" data-st="${escapeHtml(s.status || "정상")}">
             <div class="member-top">
               <span class="msg-sender">
@@ -1460,6 +2064,12 @@
             </div>
             ${s.memo ? `<div style="font-size:14px; color:#94a3b8;">📝 ${escapeHtml(s.memo)}</div>` : ""}
             <div style="font-size:12px; color:#64748b; text-align:right;">업데이트 ${formatTime(s.updatedAt)}</div>
+            ${isAdmin() ? `
+              <div class="notice-actions">
+                <button type="button" class="btn-admin-mini" data-edit-status="${escapeHtml(sid)}">✏️ 수정</button>
+                <button type="button" class="btn-admin-mini danger" data-del-status="${escapeHtml(sid)}">🗑 삭제</button>
+              </div>
+            ` : ""}
           </div>
         `).join("");
       }
@@ -1631,7 +2241,7 @@
         if (!state.profile) return;
         $("headerName").textContent = state.profile.name;
         const roleEl = $("headerRole");
-        roleEl.textContent = state.profile.role;
+        roleEl.textContent = isAdminRole() && !isAdmin() ? `${state.profile.role} 🔒` : state.profile.role;
         roleEl.className = "role-chip " + (
           state.profile.role === "운영진(교수)" ? "admin" :
           state.profile.role === "리더 학생" ? "leader" : "student"
@@ -1639,6 +2249,21 @@
         $("headerTeam").textContent = state.profile.team ? `· ${state.profile.team}` : "";
         renderNotices();
         renderFeed();
+        renderStatuses();
+        updateAdminUI();
+      }
+
+      function updateProfileAdminRow() {
+        const role = $("inputRole").value;
+        const selAdmin = role === "운영진(교수)";
+        $("adminPwRow").style.display = selAdmin ? "block" : "none";
+        $("adminPwError").style.display = "none";
+        if (selAdmin) {
+          const verified = !!(state.profile && state.profile.role === "운영진(교수)" && state.profile.adminVerifiedHash === ADMIN_PW_HASH);
+          $("adminPwHint").textContent = verified
+            ? "✅ 이미 인증된 운영진입니다. 비밀번호를 바꾸지 않으려면 비워 두고 저장하세요."
+            : "운영진(교수) 역할은 관리자 비밀번호를 입력해야 활성화됩니다.";
+        }
       }
 
       function openProfileModal() {
@@ -1646,7 +2271,13 @@
           $("inputName").value = state.profile.name || "";
           $("inputRole").value = state.profile.role || "학생";
           $("inputTeam").value = state.profile.team || "";
+        } else {
+          // 첫 입장: 대다수 참가자인 '학생'을 기본값으로 (운영진은 직접 선택 + 비밀번호 인증)
+          $("inputRole").value = "학생";
+          $("inputTeam").value = "";
         }
+        $("inputAdminPw").value = "";
+        updateProfileAdminRow();
         $("profileModal").classList.add("show");
       }
 
@@ -1658,12 +2289,35 @@
           showToast("이름을 입력해 주세요.");
           return;
         }
+
+        const prev = state.profile;
+        const wasVerifiedAdmin = !!(prev && prev.role === "운영진(교수)" && prev.adminVerifiedHash === ADMIN_PW_HASH);
+        let keepVerified = false;
+
+        if (role === "운영진(교수)") {
+          const pw = $("inputAdminPw").value;
+          if (wasVerifiedAdmin && pw.trim() === "") {
+            keepVerified = true; // 이미 인증된 운영진: 비밀번호를 바꾸지 않으면 그대로 유지
+          } else {
+            const ok = await checkAdminPassword(pw);
+            if (!ok) {
+              $("adminPwError").style.display = "block";
+              $("inputAdminPw").focus();
+              return;
+            }
+            keepVerified = true;
+          }
+        } else {
+          keepVerified = false; // 일반 역할로 바꾸면 관리자 인증 해제
+        }
+
         state.profile = {
           id: (state.profile && state.profile.id) || genId("user"),
           name,
           role,
           team
         };
+        if (keepVerified) state.profile.adminVerifiedHash = ADMIN_PW_HASH;
         localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(state.profile));
         $("profileModal").classList.remove("show");
         applyProfileUI();
@@ -1680,7 +2334,155 @@
           memo: $("myMemo").value.trim(),
           updatedAt: Date.now()
         });
-        showToast(`${name}님으로 입장했습니다.`);
+        showToast(keepVerified
+          ? `${name}님으로 입장했습니다. (🔓 운영진 권한 활성화)`
+          : `${name}님으로 입장했습니다.`);
+      }
+
+      // ===== 운영진 인증 모달 (기존 브라우저에서 역할만 운영진인 경우) =====
+      function openAdminVerifyModal() {
+        if (!isAdminRole()) {
+          showToast("먼저 내 정보에서 역할을 운영진(교수)으로 설정해 주세요.");
+          return;
+        }
+        if (isAdmin()) {
+          showToast("이미 운영진 권한이 활성화되어 있습니다.");
+          return;
+        }
+        $("adminPwInput").value = "";
+        $("adminPwModalError").style.display = "none";
+        $("adminModal").classList.add("show");
+      }
+
+      async function submitAdminVerifyModal() {
+        if (!isAdminRole()) {
+          $("adminModal").classList.remove("show");
+          return;
+        }
+        const pw = $("adminPwInput").value;
+        const ok = await checkAdminPassword(pw);
+        if (!ok) {
+          $("adminPwModalError").style.display = "block";
+          $("adminPwInput").select();
+          return;
+        }
+        state.profile.adminVerifiedHash = ADMIN_PW_HASH;
+        localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(state.profile));
+        $("adminModal").classList.remove("show");
+        applyProfileUI();
+        showToast("🔓 운영진 권한이 활성화되었습니다.");
+      }
+
+      // ===== 운영진 수정·삭제 흐름 =====
+      async function deleteMessageFlow(id) {
+        if (!isAdmin()) return;
+        const m = state.messages[id];
+        if (!m) return;
+        const kind = m.type === "voice" ? "음성 무전" : m.type === "emergency" ? "긴급 호출" : "텍스트 무전";
+        const ok = await showConfirm({
+          title: `${kind} 삭제`,
+          message: `${m.senderName || "참가자"}님의 ${kind}을(를) 삭제할까요?${m.type === "voice" ? " 음성 기록은 되돌릴 수 없습니다." : ""}`,
+          okText: "삭제"
+        });
+        if (!ok) return;
+        await deleteMessage(id);
+        showToast(`${kind}을(를) 삭제했습니다.`);
+      }
+
+      function openMsgEdit(id) {
+        if (!isAdmin()) return;
+        const m = state.messages[id];
+        if (!m || m.type === "voice") return;
+        $("editMsgId").value = id;
+        $("msgEditInput").value = m.text || "";
+        $("msgEditModal").classList.add("show");
+      }
+
+      async function submitMsgEdit() {
+        if (!isAdmin()) return;
+        const id = $("editMsgId").value;
+        const text = $("msgEditInput").value.trim();
+        const m = state.messages[id];
+        if (!m) {
+          $("msgEditModal").classList.remove("show");
+          return;
+        }
+        if (!text) {
+          showToast("내용을 입력해 주세요.");
+          return;
+        }
+        await updateMessage(id, { text, editedAt: Date.now(), editedBy: state.profile.name });
+        $("msgEditModal").classList.remove("show");
+        showToast("무전 내용을 수정했습니다.");
+      }
+
+      function openNoticeEdit(id) {
+        if (!isAdmin()) return;
+        const n = state.notices[id];
+        if (!n) return;
+        $("noticeModalTitle").textContent = "공지 수정";
+        $("editNoticeId").value = n.id;
+        $("noticeTitleInput").value = n.title || "";
+        $("noticeBodyInput").value = n.body || "";
+        $("noticeModal").classList.add("show");
+      }
+
+      async function deleteNoticeFlow(id) {
+        if (!isAdmin()) return;
+        const n = state.notices[id];
+        if (!n) return;
+        const ok = await showConfirm({
+          title: "공지 삭제",
+          message: `공지 "${n.title || ""}"을(를) 삭제할까요?`,
+          okText: "삭제"
+        });
+        if (!ok) return;
+        await deleteNotice(id);
+        showToast("공지를 삭제했습니다.");
+      }
+
+      function openStatusEdit(id) {
+        if (!isAdmin()) return;
+        const s = state.statuses[id];
+        if (!s) return;
+        $("editStatusId").value = id;
+        $("statusEditWho").textContent = `${s.name || "참가자"}${s.role ? " · " + s.role : ""}${s.team ? " · " + s.team : ""}`;
+        $("statusEditState").value = s.status || "정상";
+        $("statusEditLocation").value = s.location || "";
+        $("statusEditMemo").value = s.memo || "";
+        $("statusEditModal").classList.add("show");
+      }
+
+      async function submitStatusEdit() {
+        if (!isAdmin()) return;
+        const id = $("editStatusId").value;
+        if (!state.statuses[id]) {
+          $("statusEditModal").classList.remove("show");
+          return;
+        }
+        await updateStatus(id, {
+          status: $("statusEditState").value,
+          location: $("statusEditLocation").value.trim(),
+          memo: $("statusEditMemo").value.trim(),
+          updatedAt: Date.now(),
+          editedBy: state.profile.name
+        });
+        $("statusEditModal").classList.remove("show");
+        showToast("참가자 상태를 수정했습니다.");
+      }
+
+      async function deleteStatusFlow(id) {
+        if (!isAdmin()) return;
+        const s = state.statuses[id];
+        if (!s) return;
+        const ok = await showConfirm({
+          title: "참가자 상태 삭제",
+          message: `${s.name || "참가자"}님의 상태 카드를 목록에서 삭제할까요? (그 참가자가 다시 상태를 저장하면 새로 생깁니다.)`,
+          okText: "삭제"
+        });
+        if (!ok) return;
+        await deleteStatus(id);
+        showToast("상태 카드를 삭제했습니다.");
       }
 
       // ===== 이벤트 바인딩 =====
@@ -1739,28 +2541,53 @@
         ptt.addEventListener("pointercancel", endPtt);
         ptt.addEventListener("contextmenu", (e) => e.preventDefault());
 
-        // 무전 피드 내 '다시 듣기' 버튼
+        // 무전 피드: 다시 듣기(수동) + 운영진 수정·삭제 + 공지 수정·삭제 위임 처리
         $("radioFeed").addEventListener("click", (e) => {
-          const btn = e.target.closest("[data-play-id]");
-          if (!btn) return;
-          const id = btn.dataset.playId;
-          const msg = state.messages[id];
-          if (!msg || !msg.audioData) return;
-          unlockAudio(true);
-          playVoiceData(id, msg.audioData, btn).then((ok) => {
-            if (ok) renderFeed();
-            else showToast("재생에 실패했습니다. 다시 눌러 주세요.");
-          });
+          const playBtn = e.target.closest("[data-play-id]");
+          if (playBtn) {
+            const id = playBtn.dataset.playId;
+            const msg = state.messages[id];
+            if (!msg || !msg.audioData) return;
+            unlockAudio(true);
+            state.voiceQueue = []; // 대기 중인 자동재생은 비우고, 누른 음성을 바로 재생
+            stopCurrentVoice();
+            enqueueVoicePlayback({ msgId: id, dataUrl: msg.audioData, btnEl: playBtn, auto: false });
+            return;
+          }
+          const editMsgBtn = e.target.closest("[data-msg-edit]");
+          if (editMsgBtn) { openMsgEdit(editMsgBtn.dataset.msgEdit); return; }
+          const delMsgBtn = e.target.closest("[data-msg-del]");
+          if (delMsgBtn) { deleteMessageFlow(delMsgBtn.dataset.msgDel); return; }
+          const editNoticeBtn = e.target.closest("[data-edit-notice]");
+          if (editNoticeBtn) { openNoticeEdit(editNoticeBtn.dataset.editNotice); return; }
+          const delNoticeBtn = e.target.closest("[data-del-notice]");
+          if (delNoticeBtn) { deleteNoticeFlow(delNoticeBtn.dataset.delNotice); return; }
         });
 
-        // 소리 켜기 / 긴급 호출 / 긴급 닫기 / 프로필 수정
-        $("btnAudioUnlock").addEventListener("click", () => unlockAudio(false));
+        // 소리 항상 켜기 토글 / 긴급 호출 / 긴급 닫기 / 프로필 수정
+        $("btnAudioUnlock").addEventListener("click", async () => {
+          if (!state.alwaysSound) {
+            saveAlwaysSound(true);
+            await unlockAudio(false);
+            return;
+          }
+          if (!isAudioRunning()) {
+            await unlockAudio(false);
+            return;
+          }
+          saveAlwaysSound(false);
+          showToast("🔇 소리 꺼짐: 새 무전은 자동으로 들리지 않습니다. ▶ 다시 듣기로 들을 수 있어요.", 3000);
+        });
 
-        // 첫 화면 터치 한 번(입장 버튼·PTT·탭 전환 등)으로 오디오 잠금 자동 해제
-        // (소리 켜기 버튼을 깜빡해도 동작하도록 보강)
-        document.addEventListener("pointerdown", () => {
-          if (!state.audioReady) unlockAudio(true);
-        }, { once: true });
+        // 항상 켜기 상태에서는 페이지 어디든 첫 터치/키 입력 때마다 잠금 해제 재시도
+        ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
+          document.addEventListener(evt, tryAutoUnlock, { capture: true, passive: true });
+        });
+        // 앱 복귀(visibilitychange) / 포커스 시 오디오 컨텍스트가 잠겨 있으면 재개 시도
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") resumeAudioIfNeeded();
+        });
+        window.addEventListener("focus", resumeAudioIfNeeded);
         $("btnEmergency").addEventListener("click", sendEmergency);
         $("btnEmergencyClose").addEventListener("click", () => $("emergencyOverlay").classList.remove("show"));
         $("userBadge").addEventListener("click", openProfileModal);
@@ -1787,40 +2614,35 @@
             return;
           }
           const editId = $("editNoticeId").value;
-          const existing = editId ? state.notices[editId] : null;
+          if (editId) {
+            if (!state.notices[editId]) {
+              $("noticeModal").classList.remove("show");
+              return;
+            }
+            await updateNotice(editId, { title, body, updatedAt: Date.now(), editedBy: state.profile.name });
+            $("noticeModal").classList.remove("show");
+            showToast("공지를 수정했습니다.");
+            return;
+          }
           const notice = {
-            id: editId || genId("notice"),
+            id: genId("notice"),
             title,
             body,
             authorId: state.profile.id,
             authorName: state.profile.name,
-            ts: existing ? existing.ts : Date.now(),
+            ts: Date.now(),
             updatedAt: Date.now()
           };
           await saveNotice(notice);
           $("noticeModal").classList.remove("show");
-          showToast(editId ? "공지를 수정했습니다." : "공지를 등록했습니다.");
+          showToast("공지를 등록했습니다.");
         });
 
-        $("noticeList").addEventListener("click", async (e) => {
+        $("noticeList").addEventListener("click", (e) => {
           const editBtn = e.target.closest("[data-edit-notice]");
-          if (editBtn && isAdmin()) {
-            const n = state.notices[editBtn.dataset.editNotice];
-            if (!n) return;
-            $("noticeModalTitle").textContent = "공지 수정";
-            $("editNoticeId").value = n.id;
-            $("noticeTitleInput").value = n.title;
-            $("noticeBodyInput").value = n.body;
-            $("noticeModal").classList.add("show");
-            return;
-          }
+          if (editBtn) { openNoticeEdit(editBtn.dataset.editNotice); return; }
           const delBtn = e.target.closest("[data-del-notice]");
-          if (delBtn && isAdmin()) {
-            if (confirm("이 공지를 삭제할까요?")) {
-              await removeNotice(delBtn.dataset.delNotice);
-              showToast("공지를 삭제했습니다.");
-            }
-          }
+          if (delBtn) { deleteNoticeFlow(delBtn.dataset.delNotice); return; }
         });
 
         // 상황판 상태 선택 / GPS / 저장
@@ -1867,12 +2689,71 @@
           });
           showToast("내 상태를 업데이트했습니다.");
         });
+
+        // ===== 운영진(관리자) UI 이벤트 =====
+        $("inputRole").addEventListener("change", updateProfileAdminRow);
+
+        // 🔑 관리자 인증 모달 (피드 상단 바 / 공지 탭 버튼)
+        ["btnAdminVerifyFeed", "btnAdminVerifyNotice"].forEach((id) => {
+          $(id).addEventListener("click", openAdminVerifyModal);
+        });
+        $("btnCancelAdminPw").addEventListener("click", () => $("adminModal").classList.remove("show"));
+        $("btnSubmitAdminPw").addEventListener("click", submitAdminVerifyModal);
+        $("adminPwInput").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submitAdminVerifyModal();
+          }
+        });
+
+        // 무전 피드 상단 '운영진: 전체 기록 비우기'
+        $("btnClearMessages").addEventListener("click", async () => {
+          if (!isAdmin()) return;
+          const count = Object.keys(state.messages || {}).length;
+          if (count === 0) {
+            showToast("비울 무전 기록이 없습니다.");
+            return;
+          }
+          const ok = await showConfirm({
+            title: "전체 무전 기록 비우기",
+            message: `모든 참가자의 무전 기록 ${count}건(음성·텍스트·긴급)을 삭제합니다. 이 작업은 되돌릴 수 없습니다. 계속할까요?`,
+            okText: "전체 삭제"
+          });
+          if (!ok) return;
+          try {
+            await clearMessages();
+            showToast("무전 기록을 모두 비웠습니다. (공지 보드는 유지)");
+          } catch (err) {
+            console.error(err);
+            showToast("기록 비우기에 실패했습니다. 네트워크를 확인해 주세요.");
+          }
+        });
+
+        // 무전 내용 수정 모달
+        $("btnCancelMsgEdit").addEventListener("click", () => $("msgEditModal").classList.remove("show"));
+        $("btnSubmitMsgEdit").addEventListener("click", submitMsgEdit);
+
+        // 참가자 상태 수정·삭제 (상황판 카드)
+        $("memberGrid").addEventListener("click", (e) => {
+          const editBtn = e.target.closest("[data-edit-status]");
+          if (editBtn) { openStatusEdit(editBtn.dataset.editStatus); return; }
+          const delBtn = e.target.closest("[data-del-status]");
+          if (delBtn) { deleteStatusFlow(delBtn.dataset.delStatus); return; }
+        });
+        $("btnCancelStatusEdit").addEventListener("click", () => $("statusEditModal").classList.remove("show"));
+        $("btnSubmitStatusEdit").addEventListener("click", submitStatusEdit);
+
+        // 공통 확인(삭제) 모달
+        $("btnConfirmCancel").addEventListener("click", () => closeConfirm(false));
+        $("btnConfirmOk").addEventListener("click", () => closeConfirm(true));
       }
 
       // ===== 앱 시작 =====
       function init() {
+        state.alwaysSound = loadAlwaysSound();
         loadHeardIds();
         bindEvents();
+        updateSoundButton();
         initBackend(handleDataUpdate);
         if (!loadProfile()) {
           openProfileModal();
